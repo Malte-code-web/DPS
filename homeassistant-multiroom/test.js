@@ -1,5 +1,5 @@
 const assert = require('node:assert');
-const { berechneDelays, spotifyLink, masterLautstaerken, anteileAus, mitPartnern } = require('./multiroom-musik-card.js');
+const { berechneDelays, spotifyLink, masterLautstaerken, anteileAus, mitPartnern, feedbackLink } = require('./multiroom-musik-card.js');
 const [nah, fern] = berechneDelays([{ name: 'a', abstand: 0 }, { name: 'b', abstand: 3.43 }]);
 assert.deepStrictEqual([nah.verzoegern, nah.airplay, nah.sendspin], [10, -10, 0]);
 assert.deepStrictEqual([fern.verzoegern, fern.airplay, fern.sendspin], [0, 0, 10]);
@@ -12,4 +12,8 @@ const anteile = anteileAus({ a: 0.4, b: 0.2 });
 assert.deepStrictEqual(masterLautstaerken(anteile, 0.8), { a: 0.8, b: 0.4 });
 assert.deepStrictEqual(anteileAus({ a: 0, b: 0 }), { a: 1, b: 1 });
 assert.deepStrictEqual(mitPartnern([['a', 'b']], 'b'), ['b', 'a']);
+const u = new URL(feedbackLink('a/b', 'Knopf & Regler #1\nmehr'));
+assert.strictEqual(u.pathname, '/a/b/issues/new');
+assert.strictEqual(u.searchParams.get('title'), 'Multiroom-Feedback: Knopf & Regler #1');
+assert.strictEqual(u.searchParams.get('body'), 'Knopf & Regler #1\nmehr');
 console.log('OK');

@@ -3,6 +3,7 @@
 type: custom:multiroom-musik-card
 # config_entry_id: ""        # nur nötig, wenn die Automatik fehlschlägt (Nicht-Admin)
 spotify_entity: media_player.spotify_DEIN_NAME   # offizielle Spotify-Integration
+feedback_repo: Malte-code-web/DPS
 raeume:
   - { name: Wohnzimmer, entity: media_player.wohnzimmer, abstand: 2.0,
       bevorzugt: input_boolean.multiroom_bevorzugt_wohnzimmer, start: input_number.multiroom_start_wohnzimmer }

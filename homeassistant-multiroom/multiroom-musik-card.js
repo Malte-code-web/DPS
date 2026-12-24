@@ -42,6 +42,12 @@ function mitPartnern(paare, id) {
   return [...new Set([id, ...paare.filter((p) => p.includes(id)).flat()])];
 }
 
+/* Vorausgefülltes GitHub-Issue. Abgeschickt wird erst dort durch den Nutzer, ohne Token in der Karte. */
+function feedbackLink(repo, text) {
+  const titel = `Multiroom-Feedback: ${text.split('\n')[0].slice(0, 60)}`;
+  return `https://github.com/${repo}/issues/new?${new URLSearchParams({ title: titel, body: text.slice(0, 4000) })}`;
+}
+
 const CSS = `
 ha-card,.karte{display:block;padding:16px;background:var(--ha-card-background,#1c1c1e);
  color:var(--primary-text-color,#eee);border-radius:14px;font-family:system-ui,sans-serif}
@@ -60,7 +66,8 @@ h3{margin:18px 0 8px;font-size:14px;opacity:.7;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;text-align:left}
 input[type=number]{width:70px;background:transparent;color:inherit;border:1px solid #666;border-radius:6px;padding:4px}
 input[type=range]{width:100%}
-input[type=text],select{font:inherit;background:var(--secondary-background-color,#2c2c2e);color:inherit;border:1px solid #666;border-radius:8px;padding:8px}
+textarea{width:100%;box-sizing:border-box;min-height:90px;margin-bottom:8px}
+textarea,input[type=text],select{font:inherit;background:var(--secondary-background-color,#2c2c2e);color:inherit;border:1px solid #666;border-radius:8px;padding:8px}
 .hinweis{font-size:12px;opacity:.65;margin:8px 0}.fehler{color:#ff6b6b;font-size:13px}
 `;
 
@@ -78,6 +85,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
       this.shadowRoot.addEventListener('click', (e) => this._klick(e));
+      this.shadowRoot.addEventListener('input', (e) => { if (e.target.id === 'feedback') this._entwurf = e.target.value; });
       this.shadowRoot.addEventListener('change', (e) => this._aenderung(e));
       this.shadowRoot.addEventListener('pointerdown', (e) => { this._zieht = e.target.type === 'range'; });
       for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { this._zieht = false; });
@@ -88,7 +96,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     this._hass = hass;
     if (!this._geladen) { this._geladen = true; this._ladeBibliothek(); this._bereit = this._ladeSetup(); }
     const stand = JSON.stringify(this._config.raeume.flatMap((r) => [r.entity, r.bevorzugt, r.start].map((id) => hass.states[id])));
-    const fokus = ['number', 'text', 'select-one'].includes(this.shadowRoot.activeElement?.type);
+    const fokus = ['number', 'text', 'select-one', 'textarea'].includes(this.shadowRoot.activeElement?.type);
     if (stand !== this._stand && !this._zieht && !fokus) { this._stand = stand; this._zeichne(); }
   }
 
@@ -167,6 +175,14 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
       }
       if (this._fehler) return;
     }
+  }
+
+  _feedbackAnsicht() {
+    if (!this._config.feedback_repo) return '<div class="hinweis">In der Kartenkonfiguration "feedback_repo" eintragen.</div>';
+    return `<h3>Was soll anders werden?</h3>
+      <textarea id="feedback" aria-label="Feedback">${esc(this._entwurf)}</textarea>
+      <div class="zeile"><button data-aktion="feedback">Auf GitHub absenden</button></div>
+      <div class="hinweis">Öffnet ein vorausgefülltes Issue, das du dort bestätigst. In einem öffentlichen Repo kann es jeder lesen: keine Namen, Adressen oder Passwörter.</div>`;
   }
 
   async _ladeBibliothek() {
@@ -302,6 +318,10 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
       const stumm = ids.every((id) => this._hass.states[id].attributes.is_volume_muted);
       for (const entity_id of ids) this._dienst('media_player', 'volume_mute', { entity_id, is_volume_muted: !stumm });
     }
+    if (aktion === 'feedback') {
+      const text = (this._entwurf || '').trim();
+      if (text) window.open(feedbackLink(this._config.feedback_repo, text), '_blank', 'noopener');
+    }
     if (aktion === 'bevorzugt') this._dienst('input_boolean', 'toggle', { entity_id: wert });
     if (aktion === 'uebernehmen') this._uebernehmen();
     if (aktion === 'paar-neu') {
@@ -354,6 +374,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
         <h3>Zuletzt gehört</h3>${this._kacheln(this._daten.zuletzt, 'playlist')}
         <h3>Playlists</h3>${this._kacheln(this._daten.playlists, 'playlist')}`;
     }
+    if (this._tab === 'feedback') return this._feedbackAnsicht();
     if (this._tab === 'setup') return this._setupAnsicht();
     if (this._tab === 'ich') return this._spotify();
     if (this._tab === 'dab') return `<h3>DAB+ Sender</h3>${this._kacheln(c.dab, 'radio')}`;
@@ -400,7 +421,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
           <button data-aktion="leiter" data-wert="${esc(r.entity)}">${esc(r.name)}</button></div>
           <input type="range" min="0" max="100" value="${vol}" data-entity="${esc(r.entity)}" data-feld="lautstaerke"><span>${vol}%</span></div>`;
       }).join('')}
-      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['ich', 'Mein Spotify'], ['dab', 'DAB+'], ['delay', 'Delay'], ['setup', 'Setup']].map(([k, t]) =>
+      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['ich', 'Mein Spotify'], ['dab', 'DAB+'], ['delay', 'Delay'], ['setup', 'Setup'], ['feedback', 'Feedback']].map(([k, t]) =>
         `<button data-aktion="tab" data-wert="${k}" class="${this._tab === k ? 'an' : ''}">${t}</button>`).join('')}</div>
       ${this._inhalt()}
       ${this._fehler ? `<div class="fehler">${esc(this._fehler)}</div>` : ''}
@@ -411,4 +432,4 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 if (globalThis.customElements && !customElements.get('multiroom-musik-card')) {
   customElements.define('multiroom-musik-card', MultiroomMusikCard);
 }
-if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink, masterLautstaerken, anteileAus, mitPartnern };
+if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink, masterLautstaerken, anteileAus, mitPartnern, feedbackLink };

@@ -39,6 +39,11 @@ Verhalten:
 
 Paare werden in der Karte zusammen zugeschaltet und bekommen beim Einzelregler dieselbe Lautstärke. Es ist keine Stereo-Kopplung.
 
+## Feedback
+Reiter "Feedback": Text eingeben, das vorausgefüllte GitHub-Issue bestätigen (GitHub-Login nötig).
+Änderungen kommen nicht von selbst ins Home Assistant: danach die neue `multiroom-musik-card.js` kopieren
+und in den Dashboard-Ressourcen z. B. `?v=2` anhängen, damit der Browser sie neu lädt.
+
 ## Denon und Bose
 - **Denon (HEOS):** MA hat einen HEOS-Player; HEOS-Geräte untereinander laufen synchron. Eine Delay-Einstellung nennt die Doku dort nicht.
 - **Bose SoundTouch:** MA hat einen eigenen Player (Stand Doku: Alpha), Gruppen über SoundTouch-Zonen. Neuere Bose-Geräte erscheinen ggf. über AirPlay oder Cast.

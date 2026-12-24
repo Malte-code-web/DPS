@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Multiroom Demo</title>
-<style>body{background:#000;margin:0;padding:12px}#w{max-width:520px;margin:auto}p{color:#888;font:13px system-ui}</style>
+<style>body{background:#000;margin:0;padding:12px}#w{max-width:900px;margin:auto}p{color:#888;font:13px system-ui}</style>
 <div id="w"><p>Demo mit erfundenen Daten – es wird nichts abgespielt.</p></div>
 <script src="multiroom-musik-card.js"></script>
 <script>
 const raeume = [
-  { name: 'Wohnzimmer', entity: 'media_player.wohnzimmer', abstand: 2.0 },
-  { name: 'Küche', entity: 'media_player.kueche', abstand: 5.5 },
-  { name: 'Büro', entity: 'media_player.buero', abstand: 9.0 },
+  { name: 'Wohnzimmer', kurz: 'Anlage', marke: 'DENON', modell: 'AVC-X3700H', symbol: 'avr', strom: true, entity: 'media_player.wohnzimmer', abstand: 2.0 },
+  { name: 'Küche', kurz: 'Home 400', marke: 'DENON', modell: 'Home 400 · Küche', symbol: 'lautsprecher', entity: 'media_player.kueche', abstand: 5.5 },
+  { name: 'Büro', kurz: 'Bose', marke: 'BOSE', modell: 'SoundTouch 20', symbol: 'soundtouch', entity: 'media_player.buero', abstand: 9.0 },
 ];
 const liste = (...n) => n.map((name) => ({ name, uri: 'demo://' + name }));
 const states = Object.fromEntries(raeume.map((r) => [r.entity,
@@ -43,6 +43,8 @@ const hass = {
     if (dienst === 'media_play_pause') z.state = z.state === 'playing' ? 'paused' : 'playing';
     if (dienst === 'volume_set') a.volume_level = d.volume_level;
     if (dienst === 'volume_mute') a.is_volume_muted = d.is_volume_muted;
+    if (dienst === 'media_stop') z.state = 'idle';
+    if (dienst === 'toggle' && domain === 'media_player') z.state = z.state === 'off' ? 'on' : 'off';
     if (dienst === 'join') a.group_members = [...new Set([d.entity_id, ...a.group_members, ...d.group_members])];
     if (dienst === 'unjoin') for (const s of Object.values(states))
       s.attributes.group_members = s.attributes.group_members.filter((x) => x !== d.entity_id);
@@ -50,8 +52,8 @@ const hass = {
   },
 };
 card.setConfig({ config_entry_id: 'demo', feedback_repo: 'Malte-code-web/DPS', spotify_entity: 'media_player.spotify_demo', raeume,
-  mixe: liste('Daily Mix 1', 'Daily Mix 2', 'Mix der Woche', 'Release Radar'),
-  dab: liste('Deutschlandfunk', 'Sender 2', 'Sender 3') });
+  mixe: liste('Weihnachts Hits 🎅🎄', 'Milchbar Seaside Season', 'Neuer Mix', '80er Disco Club', 'After Hours Rave', 'DJ', 'Bossa Nova Covers'),
+  radio: liste('Radio RST', 'Radio BOB!', 'BOB! Classic Rock', 'BOB! Chillout', 'Beats Radio', 'WDR 4', 'Radio WMW') });
 document.getElementById('w').appendChild(card);
 card.hass = hass;
 </script></html>

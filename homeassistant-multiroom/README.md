@@ -2,6 +2,10 @@
 
 Gehört nicht zur DPS-App; eigenständiger Ordner.
 
+## Design
+Aufgebaut wie das bisherige HiFiControl-Panel. Für das Wandtablet die Karte in einer Ansicht vom Typ "Panel (1 Karte)" verwenden.
+Die Balken neben dem Titel sind Deko und messen kein Audio. Ohne `bild:` zeigt jedes Gerät eine Strichzeichnung.
+
 ## Ausprobieren ohne Home Assistant
 `demo.html` im Browser öffnen (liegt neben der JS-Datei).
 

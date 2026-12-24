@@ -49,33 +49,68 @@ function feedbackLink(repo, text) {
 }
 
 const CSS = `
-ha-card,.karte{display:block;padding:16px;background:var(--ha-card-background,#1c1c1e);
- color:var(--primary-text-color,#eee);border-radius:14px;font-family:system-ui,sans-serif}
-button{font:inherit;color:inherit;background:var(--secondary-background-color,#2c2c2e);border:0;
- border-radius:10px;padding:9px 13px;cursor:pointer}
-button.an{background:var(--primary-color,#1db954);color:#000}
-h3{margin:18px 0 8px;font-size:14px;opacity:.7;font-weight:600}
-.zeile{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.raum .zeile{flex-wrap:nowrap;min-width:0}
-.raum{display:grid;grid-template-columns:minmax(0,170px) 1fr 42px;gap:10px;align-items:center;margin:6px 0}
-.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
-.kacheln button{min-height:64px;text-align:left}
+:host{display:block}
+ha-card,.karte{display:block;padding:14px;color:#e8f1ff;border-radius:14px;font-family:Roboto,system-ui,sans-serif;
+ background:linear-gradient(160deg,#131b2b,#0c111d);container-type:inline-size}
+button,select,input[type=text],textarea{font:inherit;color:inherit;background:#172033;border:1px solid #9fc4ee66;border-radius:8px;padding:9px 13px}
+button{cursor:pointer}button.an{background:#3a4a63;border-color:#cfe6ff}
+button:focus-visible{outline:2px solid #6ff0ff}
+h1{margin:2px 0 12px;text-align:center;font-size:19px;letter-spacing:.55em;font-weight:700}
+h3{margin:16px 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.rahmen{border:1px solid #bcd9ff99;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#111a2b}
+.gesamt{text-align:center;font-size:12px}.regler{display:flex;gap:10px;align-items:center;font-size:15px}
+input[type=range]{width:100%;accent-color:#e8f1ff}
+.rund{width:38px;height:38px;flex:none;border-radius:50%;padding:0;font-size:20px;line-height:1}
+.jetzt{box-shadow:0 0 10px #8fd8ff88,inset 0 0 12px #8fd8ff33;font-family:'Roboto Mono',ui-monospace,monospace;color:#8ff4ff}
+.jetzt .kopf{display:flex;justify-content:space-between;gap:12px;align-items:flex-end}
+.quelle{font-size:11px;text-transform:uppercase}.titel{font-size:22px;font-weight:700;margin:3px 0}.kuenstler{font-size:12px}
+.balken{display:flex;gap:2px;align-items:flex-end;height:34px}
+.balken i{width:4px;height:4px;background:#6ff0ff}
+.spielt .balken i{animation:puls .9s ease-in-out infinite alternate}
+@keyframes puls{to{height:34px}}
+@media (prefers-reduced-motion:reduce){.spielt .balken i{animation:none;height:18px}}
+.vier{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.vier button{color:#e8f1ff;padding:5px}
+.geraete,.gruppe{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.geraet{margin:0;position:relative}.marke{font-weight:700;font-size:16px}.modell{font-size:11px;opacity:.8}
+.ecke{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;padding:0;font-size:13px}
+.mitte{display:flex;justify-content:space-around;align-items:center;margin:8px 0}
+.bild{background:none;border:0;padding:0;width:48%}.bild img,.bild svg{width:100%;max-height:70px;object-fit:contain}
+.knopf{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-weight:700;
+ background:radial-gradient(circle,#31425f 55%,transparent 57%),conic-gradient(from 225deg,#eef6ff calc(var(--v)*.75%),#3b465c 0 75%,transparent 0)}
+.unten{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.spalten{display:grid;grid-template-columns:1fr 1fr;gap:14px}.spalten h3{margin-top:4px}
+.sp h3{color:#2fe070}
+.kacheln{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kacheln button{min-height:52px;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.kacheln small{display:block;font-size:9px;font-weight:400;opacity:.65}.sp small{color:#2fe070;opacity:1}
 .kacheln img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px}
-.jetzt{display:flex;gap:12px;align-items:center}
-.jetzt img{width:64px;height:64px;border-radius:8px}
+.kacheln select{min-width:0}
+.zeile{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.raum{display:grid;grid-template-columns:minmax(0,200px) 1fr 44px;gap:10px;align-items:center;margin:6px 0}
+.nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px;border-top:1px solid #9fc4ee33;padding-top:10px}
+.nav button{font-size:12px;padding:6px 11px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;text-align:left}
 input[type=number]{width:70px;background:transparent;color:inherit;border:1px solid #666;border-radius:6px;padding:4px}
-input[type=range]{width:100%}
 textarea{width:100%;box-sizing:border-box;min-height:90px;margin-bottom:8px}
-textarea,input[type=text],select{font:inherit;background:var(--secondary-background-color,#2c2c2e);color:inherit;border:1px solid #666;border-radius:8px;padding:8px}
-.hinweis{font-size:12px;opacity:.65;margin:8px 0}.fehler{color:#ff6b6b;font-size:13px}
+.hinweis{font-size:12px;opacity:.65;margin:8px 0}.fehler{color:#ff8a8a;font-size:13px;margin:6px 0}
+@container (max-width:620px){.geraete,.spalten{grid-template-columns:1fr}h1{letter-spacing:.3em}}
 `;
+
+const STATUS = { playing: 'Wiedergabe', paused: 'Pause', idle: 'Leerlauf', on: 'Ein', off: 'Aus', standby: 'Standby', unavailable: 'Nicht erreichbar' };
+const SYMBOL = {
+  avr: '<rect x="4" y="14" width="112" height="38" rx="3"/><circle cx="20" cy="33" r="8"/><circle cx="100" cy="33" r="8"/><rect x="38" y="22" width="44" height="10"/><path d="M38 42h44M14 56h10M96 56h10"/>',
+  lautsprecher: '<rect x="14" y="8" width="92" height="52" rx="10"/><path d="M14 18h92M52 13h16"/>',
+  soundtouch: '<rect x="14" y="8" width="92" height="52" rx="6"/><rect x="50" y="8" width="20" height="52"/><path d="M55 20h10M55 48h10"/>',
+};
+const symbol = (art) => `<svg viewBox="0 0 120 64" fill="none" stroke="#9fb6d8" stroke-width="2" aria-hidden="true">${SYMBOL[art] || SYMBOL.lautsprecher}</svg>`;
+const BALKEN = Array.from({ length: 36 }, (_, i) => `<i style="animation-delay:-${(i * 37 % 90) / 100}s"></i>`).join('');
 
 class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
   setConfig(config) {
     if (!config.raeume?.length) throw new Error('Bitte mindestens einen Raum unter "raeume" angeben.');
     this._config = config;
-    this._tab = 'start';
+    this._tab = 'steuerung';
+    this._auswahl = {};
     this._daten = { zuletzt: [], playlists: [] };
     this._fehler = '';
     this._pfad = [];
@@ -268,6 +303,12 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
       .map((r) => [r.entity, this._hass.states[r.entity].attributes.volume_level || 0]));
   }
 
+  _lautstaerke(id, volume_level) {
+    for (const entity_id of mitPartnern(this._setup.paare, id).filter((x) => this._hass.states[x])) {
+      this._dienst('media_player', 'volume_set', { entity_id, volume_level });
+    }
+  }
+
   async _master(ziel) {
     const jetzt = this._gruppenLautstaerken();
     const namen = Object.keys(jetzt).join();
@@ -322,6 +363,21 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
       const text = (this._entwurf || '').trim();
       if (text) window.open(feedbackLink(this._config.feedback_repo, text), '_blank', 'noopener');
     }
+    if (aktion === 'vol') {
+      const neu = (this._hass.states[wert].attributes.volume_level || 0) + Number(typ) / 100;
+      this._lautstaerke(wert, Math.round(Math.min(1, Math.max(0, neu)) * 100) / 100);
+    }
+    if (aktion === 'mstep') {
+      const max = Math.max(0, ...Object.values(this._gruppenLautstaerken()));
+      this._master(Math.round(Math.min(1, Math.max(0, max + Number(wert) / 100)) * 100) / 100);
+    }
+    if (aktion === 'strom') this._dienst('media_player', 'toggle', { entity_id: wert });
+    if (aktion === 'halt') this._dienst('media_player', 'media_stop', { entity_id: wert });
+    if (aktion === 'start-liste') {
+      const [, weitere] = this._liste(wert);
+      const i = weitere[this._auswahl[wert] || 0];
+      if (i) this._spiele(i.uri || i.url, wert);
+    }
     if (aktion === 'bevorzugt') this._dienst('input_boolean', 'toggle', { entity_id: wert });
     if (aktion === 'uebernehmen') this._uebernehmen();
     if (aktion === 'paar-neu') {
@@ -346,13 +402,12 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
   _aenderung(e) {
     const { entity, feld } = e.target.dataset;
     if (feld === 'master') { this._master(Number(e.target.value) / 100); return; }
+    if (e.target.dataset.liste) { this._auswahl[e.target.dataset.liste] = Number(e.target.value); e.target.blur(); return; }
     if (!entity) return;
     if (feld === 'startwert') { this._dienst('input_number', 'set_value', { entity_id: entity, value: Number(e.target.value) }); return; }
     const zahl = Number(e.target.value);
     if (feld === 'lautstaerke') {
-      for (const entity_id of mitPartnern(this._setup.paare, entity).filter((id) => this._hass.states[id])) {
-        this._dienst('media_player', 'volume_set', { entity_id, volume_level: zahl / 100 });
-      }
+      this._lautstaerke(entity, zahl / 100);
       return;
     }
     this._werte[entity][feld] = zahl;
@@ -361,19 +416,72 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     this._zeichne();
   }
 
-  _kacheln(liste, typ) {
-    if (!liste?.length) return '<div class="hinweis">Noch nichts vorhanden.</div>';
-    return `<div class="kacheln">${liste.map((i) => `<button data-aktion="spiele" data-wert="${esc(i.uri || i.url)}" data-typ="${typ}">
-      ${i.image ? `<img src="${esc(i.image)}" alt="">` : ''}${esc(i.name)}</button>`).join('')}</div>`;
+  /* [die ersten sechs Kacheln, der Rest fürs Auswahlfeld] */
+  _liste(typ) {
+    const c = this._config;
+    let alle = typ === 'radio' ? [...(c.radio || c.dab || [])] : [...(c.mixe || [])];
+    if (typ === 'playlist') {
+      const namen = new Set(alle.map((i) => i.name));
+      alle = alle.concat(this._daten.playlists.filter((i) => !namen.has(i.name)));
+    }
+    return [alle.slice(0, 6), alle.slice(6)];
+  }
+
+  _spalte(typ, titel, klasse) {
+    const [kacheln, weitere] = this._liste(typ);
+    return `<div class="${klasse}"><h3>${titel}</h3><div class="kacheln">
+      ${kacheln.map((i, n) => `<button data-aktion="spiele" data-wert="${esc(i.uri || i.url)}" data-typ="${typ}"><small>0${n + 1}</small>${esc(i.name)}</button>`).join('')}
+      ${weitere.length ? `<select data-liste="${typ}" aria-label="Weitere ${titel}">${weitere.map((i, n) =>
+        `<option value="${n}" ${n === (this._auswahl[typ] || 0) ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select>
+      <button data-aktion="start-liste" data-wert="${typ}">▶ Start</button>` : ''}</div></div>`;
+  }
+
+  _geraet(r) {
+    const z = this._hass.states[r.entity];
+    if (!z) return `<div class="rahmen geraet fehler">${esc(r.entity)} fehlt</div>`;
+    const vol = Math.round((z.attributes.volume_level || 0) * 100);
+    const e = esc(r.entity);
+    return `<div class="rahmen geraet"><div class="marke">${esc(r.marke || r.name)}</div><div class="modell">${esc(r.modell || '')}</div>
+      <button class="ecke" data-aktion="${r.strom ? 'strom' : 'halt'}" data-wert="${e}" aria-label="${r.strom ? 'Ein/Aus' : 'Stopp'} ${esc(r.name)}">${r.strom ? '⏻' : '■'}</button>
+      <div class="mitte"><button class="bild" data-aktion="leiter" data-wert="${e}" aria-label="${esc(r.name)} steuern">${r.bild ? `<img src="${esc(r.bild)}" alt="">` : symbol(r.symbol)}</button>
+      <div class="knopf" style="--v:${vol}">${vol}%</div></div>
+      <div class="unten"><button class="rund" data-aktion="vol" data-wert="${e}" data-typ="-2" aria-label="${esc(r.name)} leiser">−</button>
+      <span>${esc(STATUS[z.state] || z.state)}</span>
+      <button class="rund" data-aktion="vol" data-wert="${e}" data-typ="2" aria-label="${esc(r.name)} lauter">+</button></div></div>`;
+  }
+
+  _steuerung() {
+    const s = this._hass.states;
+    const aktiv = this._aktiv;
+    const st = s[aktiv?.entity];
+    const a = st?.attributes || {};
+    const gruppe = this._gruppe();
+    const laut = this._gruppenLautstaerken();
+    const master = Math.round(Math.max(0, ...Object.values(laut)) * 100);
+    const stumm = Object.keys(laut).length > 0 && Object.keys(laut).every((id) => s[id].attributes.is_volume_muted);
+    const dabei = this._config.raeume.filter((r) => s[r.entity] && gruppe.has(r.entity));
+    const knopf = (wert, zeichen, name) => `<button data-aktion="player" data-wert="${wert}" aria-label="${name}">${zeichen}</button>`;
+    return `<div class="rahmen gesamt">Gesamtlautstärke · ${esc(this._config.gruppenname || 'HiFi Multiroom')}
+        <div class="regler"><button class="rund" data-aktion="mstep" data-wert="-2" aria-label="Alles leiser">−</button>
+        <input type="range" aria-label="Master" min="0" max="100" value="${master}" data-feld="master">
+        <button class="rund" data-aktion="mstep" data-wert="2" aria-label="Alles lauter">+</button><span>${master}%</span></div>
+        <div class="zeile" style="justify-content:center"><button data-aktion="stumm" class="${stumm ? 'an' : ''}">${stumm ? 'Stumm an' : 'Stumm'}</button>
+        <button data-aktion="alle">Alle Räume</button></div></div>
+      <div class="rahmen jetzt ${st?.state === 'playing' ? 'spielt' : ''}"><div class="kopf"><div>
+        <div class="quelle">Digital Audio · ${esc(dabei.map((r) => r.kurz || r.name).join(' + '))}</div>
+        <div class="titel">${esc(a.media_title || 'Nichts läuft')}</div><div class="kuenstler">${esc(a.media_artist || '')}</div></div>
+        <div class="balken" aria-hidden="true">${BALKEN}</div></div>
+        <div class="vier">${knopf('media_previous_track', '⏮', 'Zurück')}${knopf('media_play_pause', st?.state === 'playing' ? '⏸' : '▶', 'Play/Pause')}
+        ${knopf('media_stop', '■', 'Alles stoppen')}${knopf('media_next_track', '⏭', 'Weiter')}</div></div>
+      <div class="geraete">${this._config.raeume.map((r) => this._geraet(r)).join('')}</div>
+      <div class="gruppe">${this._config.raeume.filter((r) => s[r.entity]).map((r) =>
+        `<button data-aktion="gruppe" data-wert="${esc(r.entity)}" class="${gruppe.has(r.entity) ? 'an' : ''}" aria-pressed="${gruppe.has(r.entity)}">${esc(r.kurz || r.name)}</button>`).join('')}</div>
+      <div class="spalten">${this._spalte('radio', 'Internet Radio', 'ir')}${this._spalte('playlist', 'Spotify', 'sp')}</div>`;
   }
 
   _inhalt() {
     const c = this._config;
-    if (this._tab === 'start') {
-      return `<h3>Meine Mixe</h3>${this._kacheln(c.mixe, 'playlist')}
-        <h3>Zuletzt gehört</h3>${this._kacheln(this._daten.zuletzt, 'playlist')}
-        <h3>Playlists</h3>${this._kacheln(this._daten.playlists, 'playlist')}`;
-    }
+    if (this._tab === 'steuerung') return this._steuerung();
     if (this._tab === 'feedback') return this._feedbackAnsicht();
     if (this._tab === 'setup') return this._setupAnsicht();
     if (this._tab === 'ich') return this._spotify();
@@ -391,40 +499,12 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 
   _zeichne() {
     if (!this._hass) return;
-    const s = this._hass.states;
-    const aktiv = this._aktiv;
-    const st = s[aktiv?.entity];
-    const a = st?.attributes || {};
-    const gruppe = this._gruppe();
-    const laut = this._gruppenLautstaerken();
-    const master = Math.round(Math.max(0, ...Object.values(laut)) * 100);
-    const stumm = Object.keys(laut).length > 0 && Object.keys(laut).every((id) => s[id].attributes.is_volume_muted);
     this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card class="karte">
-      ${st ? `<div class="jetzt">${a.entity_picture ? `<img src="${esc(a.entity_picture)}" alt="">` : ''}
-        <div><b>${esc(a.media_title || 'Nichts läuft')}</b><div class="hinweis">${a.media_artist ? esc(a.media_artist) + ' · ' : ''}Steuerung: ${esc(aktiv.name)}</div></div></div>
-        <div class="zeile"><button data-aktion="player" data-wert="media_previous_track">⏮</button>
-        <button data-aktion="player" data-wert="media_play_pause">${st.state === 'playing' ? '⏸' : '▶'}</button>
-        <button data-aktion="player" data-wert="media_next_track">⏭</button></div>`
-        : '<div class="fehler">Keine der konfigurierten Entitäten gefunden.</div>'}
-      <h3>Master (alle Räume mit ✓)</h3>
-      <div class="raum master"><div class="zeile">
-        <button data-aktion="stumm" class="${stumm ? 'an' : ''}">${stumm ? 'Stumm an' : 'Stumm'}</button>
-        <button data-aktion="alle">Alle Räume</button></div>
-        <input type="range" aria-label="Master" min="0" max="100" value="${master}" data-feld="master"><span>${master}%</span></div>
-      <h3>Räume (Name = Steuerung, ＋ = mitspielen)</h3>
-      ${this._config.raeume.map((r) => {
-        const z = s[r.entity];
-        if (!z) return `<div class="fehler">${esc(r.entity)} fehlt</div>`;
-        const vol = Math.round((z.attributes.volume_level || 0) * 100);
-        return `<div class="raum"><div class="zeile">
-          <button data-aktion="gruppe" data-wert="${esc(r.entity)}" class="${gruppe.has(r.entity) ? 'an' : ''}">${gruppe.has(r.entity) ? '✓' : '＋'}</button>
-          <button data-aktion="leiter" data-wert="${esc(r.entity)}">${esc(r.name)}</button></div>
-          <input type="range" min="0" max="100" value="${vol}" data-entity="${esc(r.entity)}" data-feld="lautstaerke"><span>${vol}%</span></div>`;
-      }).join('')}
-      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['ich', 'Mein Spotify'], ['dab', 'DAB+'], ['delay', 'Delay'], ['setup', 'Setup'], ['feedback', 'Feedback']].map(([k, t]) =>
-        `<button data-aktion="tab" data-wert="${k}" class="${this._tab === k ? 'an' : ''}">${t}</button>`).join('')}</div>
+      <h1>${esc(this._config.titel || 'HIFICONTROL')}</h1>
       ${this._inhalt()}
       ${this._fehler ? `<div class="fehler">${esc(this._fehler)}</div>` : ''}
+      <div class="nav">${[['steuerung', 'Steuerung'], ['ich', 'Mein Spotify'], ['delay', 'Delay'], ['setup', 'Setup'], ['feedback', 'Feedback']].map(([k, t]) =>
+        `<button data-aktion="tab" data-wert="${k}" class="${this._tab === k ? 'an' : ''}">${t}</button>`).join('')}</div>
     </ha-card>`;
   }
 }

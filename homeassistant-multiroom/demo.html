@@ -17,6 +17,8 @@ const card = document.createElement('multiroom-musik-card');
 const hass = {
   states,
   async callWS(m) {
+    if (m.type === 'frontend/get_user_data') return { value: JSON.parse(localStorage.getItem(m.key)) };
+    if (m.type === 'frontend/set_user_data') { localStorage.setItem(m.key, JSON.stringify(m.value)); return {}; }
     if (m.type === 'media_player/browse_media') {
       const ordner = (title, id) => ({ title, media_content_id: 'spotify://demo/' + id, media_content_type: 'x', can_expand: true });
       return { children: m.media_content_id

@@ -25,6 +25,14 @@ Client Secret nur in HA eingeben, nie in die Karten-Konfiguration.
 Der Master regelt alle Räume mit ✓: der lauteste bekommt den Master-Wert, die übrigen bleiben im Verhältnis.
 "Alle Räume" gruppiert alles (klappt nur, wenn die Geräte zusammen gruppiert werden können), "Stumm" schaltet die Gruppe stumm.
 
+## Setup: Grundeinstellungen und Paare
+- Räume und Lautstärken wie gewünscht einstellen, im Reiter "Setup" benennen und speichern.
+- "▶" übernimmt Ausgabe, Hauptraum und Einzellautstärken. "★ Standard" + "automatisch beim Musikstart" wendet es an,
+  wenn gerade nichts läuft und du aus der Karte Musik startest (nicht bei Start per Spotify-App oder Sprache).
+- Paare werden in der Karte zusammen zugeschaltet und bekommen beim Einzelregler dieselbe Lautstärke.
+  Es ist keine Stereo-Kopplung.
+- Gespeichert wird in Home Assistant pro Benutzer. Delay-Werte gehören nicht zum Profil.
+
 ## Denon und Bose
 - **Denon (HEOS):** MA hat einen HEOS-Player; HEOS-Geräte untereinander laufen synchron. Eine Delay-Einstellung nennt die Doku dort nicht.
 - **Bose SoundTouch:** MA hat einen eigenen Player (Stand Doku: Alpha), Gruppen über SoundTouch-Zonen. Neuere Bose-Geräte erscheinen ggf. über AirPlay oder Cast.

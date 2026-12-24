@@ -37,6 +37,27 @@ function anteileAus(lautstaerken) {
   return Object.fromEntries(Object.entries(lautstaerken).map(([e, v]) => [e, max ? v / max : 1]));
 }
 
+/* Alle Partner eines Raums laut Paarliste (inklusive ihm selbst). */
+function mitPartnern(paare, id) {
+  return [...new Set([id, ...paare.filter((p) => p.includes(id)).flat()])];
+}
+
+/* Welche Schritte sind nötig, um ein Profil herzustellen? */
+function profilSchritte(profil, zustaende) {
+  const da = (id) => zustaende[id];
+  const leiter = profil.leiter;
+  if (!da(leiter)) return null;
+  const soll = [...new Set([leiter, ...profil.mitglieder])].filter(da);
+  const gruppe = zustaende[leiter].attributes.group_members || [];
+  const fremdeGruppe = gruppe.length > 1 && gruppe[0] !== leiter; // Leiter hängt an jemand anderem
+  const ist = fremdeGruppe ? [leiter] : [...new Set([leiter, ...gruppe])];
+  return {
+    loesen: [...(fremdeGruppe ? [leiter] : []), ...ist.filter((id) => !soll.includes(id))],
+    verbinden: soll.filter((id) => !ist.includes(id)),
+    lautstaerken: Object.entries(profil.lautstaerken).filter(([id]) => da(id)),
+  };
+}
+
 const CSS = `
 ha-card,.karte{display:block;padding:16px;background:var(--ha-card-background,#1c1c1e);
  color:var(--primary-text-color,#eee);border-radius:14px;font-family:system-ui,sans-serif}
@@ -55,6 +76,7 @@ h3{margin:18px 0 8px;font-size:14px;opacity:.7;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;text-align:left}
 input[type=number]{width:70px;background:transparent;color:inherit;border:1px solid #666;border-radius:6px;padding:4px}
 input[type=range]{width:100%}
+input[type=text],select{font:inherit;background:var(--secondary-background-color,#2c2c2e);color:inherit;border:1px solid #666;border-radius:8px;padding:8px}
 .hinweis{font-size:12px;opacity:.65;margin:8px 0}.fehler{color:#ff6b6b;font-size:13px}
 `;
 
@@ -68,6 +90,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     this._pfad = [];
     this._eintraege = null;
     this._werte = this._ladeWerte();
+    this._setup = { profile: [], paare: [], standard: null, auto: false };
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
       this.shadowRoot.addEventListener('click', (e) => this._klick(e));
@@ -79,9 +102,9 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._geladen) { this._geladen = true; this._ladeBibliothek(); }
+    if (!this._geladen) { this._geladen = true; this._ladeBibliothek(); this._bereit = this._ladeSetup(); }
     const stand = JSON.stringify(this._config.raeume.map((r) => hass.states[r.entity]));
-    const fokus = this.shadowRoot.activeElement?.type === 'number';
+    const fokus = ['number', 'text', 'select-one'].includes(this.shadowRoot.activeElement?.type);
     if (stand !== this._stand && !this._zieht && !fokus) { this._stand = stand; this._zeichne(); }
   }
 
@@ -92,6 +115,83 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     try { gespeichert = JSON.parse(localStorage.getItem('multiroom-delay')) || {}; } catch { /* leer */ }
     return Object.fromEntries(this._config.raeume.map((r) => [r.entity,
       { abstand: r.abstand ?? 2, versatz: r.versatz ?? 0, ...gespeichert[r.entity] }]));
+  }
+
+  /* Setup wird pro HA-Benutzer gespeichert und gilt so auf allen Geräten. */
+  get _schluessel() { return this._config.setup_schluessel || 'multiroom-setup'; }
+
+  async _ladeSetup() {
+    try {
+      const { value } = await this._hass.callWS({ type: 'frontend/get_user_data', key: this._schluessel });
+      if (value) this._setup = { ...this._setup, ...value };
+    } catch (e) {
+      this._fehler = `Setup nicht geladen: ${e.message || e}`;
+      this._setupGesperrt = true; // nichts überschreiben
+    }
+    this._zeichne();
+  }
+
+  async _speichere() {
+    await this._bereit;
+    if (this._setupGesperrt) { this._zeichne(); return; }
+    try {
+      await this._hass.callWS({ type: 'frontend/set_user_data', key: this._schluessel, value: this._setup });
+    } catch (e) {
+      this._fehler = `Setup nicht gespeichert: ${e.message || e}`;
+    }
+    this._zeichne();
+  }
+
+  _neuesProfil(name) {
+    const leiter = this._aktiv?.entity;
+    if (!name || !leiter) return;
+    const s = this._hass.states;
+    const profil = {
+      name, leiter, mitglieder: [...this._gruppe()],
+      lautstaerken: Object.fromEntries(this._config.raeume.filter((r) => s[r.entity])
+        .map((r) => [r.entity, s[r.entity].attributes.volume_level || 0])),
+    };
+    this._setup.profile = [...this._setup.profile.filter((p) => p.name !== name), profil];
+    this._setup.standard ||= name;
+    this._speichere();
+  }
+
+  async _wendeAn(profil) {
+    const schritte = profilSchritte(profil, this._hass.states);
+    if (!schritte) { this._fehler = `Profil "${profil.name}": Hauptraum fehlt.`; this._zeichne(); return false; }
+    this._leiter = profil.leiter;
+    const aufrufe = [
+      ...schritte.loesen.map((id) => ['unjoin', { entity_id: id }]),
+      ...(schritte.verbinden.length ? [['join', { entity_id: profil.leiter, group_members: schritte.verbinden }]] : []),
+      ...schritte.lautstaerken.map(([id, v]) => ['volume_set', { entity_id: id, volume_level: v }]),
+    ];
+    for (const [dienst, daten] of aufrufe) {
+      await this._dienst('media_player', dienst, daten);
+      if (this._fehler) return false;
+    }
+    this._zeichne();
+    return true;
+  }
+
+  _setupAnsicht() {
+    const { profile, paare, standard, auto } = this._setup;
+    const name = (id) => this._config.raeume.find((r) => r.entity === id)?.name || id;
+    const auswahl = (feld) => `<select id="${feld}" aria-label="${feld}">${this._config.raeume.map((r, i) =>
+      `<option value="${esc(r.entity)}" ${feld === 'paar-b' && i === 1 ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`;
+    return `<h3>Aktuellen Stand als Grundeinstellung speichern</h3>
+      <div class="zeile"><input type="text" id="profilname" placeholder="Name, z. B. Alltag" aria-label="Profilname">
+      <button data-aktion="profil-neu">Speichern</button></div>
+      <div class="hinweis">Merkt sich Hauptraum, ausgewählte Lautsprecher und jede Einzellautstärke. Gleicher Name überschreibt.</div>
+      ${profile.map((p, i) => `<div class="zeile"><button data-aktion="profil-an" data-wert="${i}">▶ ${esc(p.name)}</button>
+        <button data-aktion="profil-standard" data-wert="${i}" class="${p.name === standard ? 'an' : ''}">★ Standard</button>
+        <button data-aktion="profil-weg" data-wert="${i}">Löschen</button></div>
+        <div class="hinweis">Ausgabe: ${p.mitglieder.map((id) => `${esc(name(id))} ${Math.round((p.lautstaerken[id] || 0) * 100)} %`).join(', ')}</div>`).join('')}
+      <div class="zeile"><button data-aktion="auto" class="${auto ? 'an' : ''}">${auto ? '✓ ' : ''}Standard automatisch beim Musikstart</button></div>
+      <h3>Paare (gemeinsam zuschalten, gleiche Lautstärke)</h3>
+      <div class="zeile">${auswahl('paar-a')}${auswahl('paar-b')}<button data-aktion="paar-neu">Paar anlegen</button></div>
+      ${paare.map((p, i) => `<div class="zeile">${p.map((id) => esc(name(id))).join(' + ')}
+        <button data-aktion="paar-weg" data-wert="${i}">Trennen</button></div>`).join('')}
+      <div class="hinweis">Echtes Stereo (links/rechts) wird in der HEOS- bzw. Bose-App eingerichtet, nicht hier.</div>`;
   }
 
   async _ladeBibliothek() {
@@ -189,7 +289,11 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     }
   }
 
-  _spiele(uri, typ) {
+  async _spiele(uri, typ) {
+    await this._bereit;
+    const standard = this._setup.auto && this._setup.profile.find((p) => p.name === this._setup.standard);
+    const still = !this._config.raeume.some((r) => this._hass.states[r.entity]?.state === 'playing');
+    if (standard && still && !(await this._wendeAn(standard))) return;
     return this._dienst('music_assistant', 'play_media', {
       entity_id: this._aktiv.entity, media_id: uri, ...(typ && { media_type: typ }), enqueue: 'replace',
     });
@@ -226,11 +330,32 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
       const stumm = ids.every((id) => this._hass.states[id].attributes.is_volume_muted);
       for (const entity_id of ids) this._dienst('media_player', 'volume_mute', { entity_id, is_volume_muted: !stumm });
     }
+    const profil = this._setup.profile[Number(wert)];
+    if (aktion === 'profil-neu') this._neuesProfil(this.shadowRoot.getElementById('profilname').value.trim());
+    if (aktion === 'profil-an') this._wendeAn(profil);
+    if (aktion === 'profil-standard') { this._setup.standard = profil.name; this._speichere(); }
+    if (aktion === 'profil-weg') {
+      this._setup.profile = this._setup.profile.filter((p) => p !== profil);
+      if (this._setup.standard === profil.name) this._setup.standard = null;
+      this._speichere();
+    }
+    if (aktion === 'auto') { this._setup.auto = !this._setup.auto; this._speichere(); }
+    if (aktion === 'paar-neu') {
+      const paar = ['paar-a', 'paar-b'].map((id) => this.shadowRoot.getElementById(id).value);
+      if (paar[0] !== paar[1]) { this._setup.paare.push(paar); this._speichere(); }
+    }
+    if (aktion === 'paar-weg') { this._setup.paare.splice(Number(wert), 1); this._speichere(); }
     if (aktion === 'leiter') { this._leiter = wert; this._zeichne(); }
     if (aktion === 'gruppe') {
       if (wert === leiter) return;
-      if (this._gruppe().has(wert)) this._dienst('media_player', 'unjoin', { entity_id: wert });
-      else this._dienst('media_player', 'join', { entity_id: leiter, group_members: [wert] });
+      const partner = mitPartnern(this._setup.paare, wert)
+        .filter((id) => id !== leiter && this._hass.states[id]);
+      const gruppe = this._gruppe();
+      if (gruppe.has(wert)) {
+        for (const id of partner.filter((x) => gruppe.has(x))) this._dienst('media_player', 'unjoin', { entity_id: id });
+      } else {
+        this._dienst('media_player', 'join', { entity_id: leiter, group_members: partner.filter((x) => !gruppe.has(x)) });
+      }
     }
   }
 
@@ -240,7 +365,9 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     if (!entity) return;
     const zahl = Number(e.target.value);
     if (feld === 'lautstaerke') {
-      this._dienst('media_player', 'volume_set', { entity_id: entity, volume_level: zahl / 100 });
+      for (const entity_id of mitPartnern(this._setup.paare, entity).filter((id) => this._hass.states[id])) {
+        this._dienst('media_player', 'volume_set', { entity_id, volume_level: zahl / 100 });
+      }
       return;
     }
     this._werte[entity][feld] = zahl;
@@ -262,6 +389,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
         <h3>Zuletzt gehört</h3>${this._kacheln(this._daten.zuletzt, 'playlist')}
         <h3>Playlists</h3>${this._kacheln(this._daten.playlists, 'playlist')}`;
     }
+    if (this._tab === 'setup') return this._setupAnsicht();
     if (this._tab === 'ich') return this._spotify();
     if (this._tab === 'dab') return `<h3>DAB+ Sender</h3>${this._kacheln(c.dab, 'radio')}`;
     const delays = berechneDelays(c.raeume.map((r) => ({ name: r.name, ...this._werte[r.entity] })));
@@ -307,7 +435,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
           <button data-aktion="leiter" data-wert="${esc(r.entity)}">${esc(r.name)}</button></div>
           <input type="range" min="0" max="100" value="${vol}" data-entity="${esc(r.entity)}" data-feld="lautstaerke"><span>${vol}%</span></div>`;
       }).join('')}
-      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['ich', 'Mein Spotify'], ['dab', 'DAB+'], ['delay', 'Delay']].map(([k, t]) =>
+      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['ich', 'Mein Spotify'], ['dab', 'DAB+'], ['delay', 'Delay'], ['setup', 'Setup']].map(([k, t]) =>
         `<button data-aktion="tab" data-wert="${k}" class="${this._tab === k ? 'an' : ''}">${t}</button>`).join('')}</div>
       ${this._inhalt()}
       ${this._fehler ? `<div class="fehler">${esc(this._fehler)}</div>` : ''}
@@ -318,4 +446,4 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 if (globalThis.customElements && !customElements.get('multiroom-musik-card')) {
   customElements.define('multiroom-musik-card', MultiroomMusikCard);
 }
-if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink, masterLautstaerken, anteileAus };
+if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink, masterLautstaerken, anteileAus, mitPartnern, profilSchritte };

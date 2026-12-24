@@ -1,0 +1,218 @@
+/* Multiroom-Musik-Karte (Prototyp) für Home Assistant + Music Assistant */
+const SCHALL = 343; // m/s bei ca. 20 °C
+
+/* Delay-Ausgleich für eine Hörposition.
+   ms pro Lautsprecher = Laufzeitunterschied zum fernsten Lautsprecher.
+   "versatz" = gemessene Geräte-Latenz in ms (positiv = Gerät hängt hinterher). */
+function berechneDelays(raeume) {
+  const mitAbstand = raeume.filter((r) => Number.isFinite(r.abstand));
+  if (!mitAbstand.length) return [];
+  const lauf = mitAbstand.map((r) => ({ ...r, lauf: (r.abstand / SCHALL) * 1000 + (r.versatz || 0) }));
+  const max = Math.max(...lauf.map((r) => r.lauf));
+  const min = Math.min(...lauf.map((r) => r.lauf));
+  return lauf.map((r) => ({
+    name: r.name,
+    verzoegern: Math.round(max - r.lauf),
+    airplay: Math.round(r.lauf - max),   // positiv = früher  -> Werte <= 0
+    sendspin: Math.round(r.lauf - min),  // nur >= 0; höher = früher (Richtung testen!)
+  }));
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const CSS = `
+ha-card,.karte{display:block;padding:16px;background:var(--ha-card-background,#1c1c1e);
+ color:var(--primary-text-color,#eee);border-radius:14px;font-family:system-ui,sans-serif}
+button{font:inherit;color:inherit;background:var(--secondary-background-color,#2c2c2e);border:0;
+ border-radius:10px;padding:9px 13px;cursor:pointer}
+button.an{background:var(--primary-color,#1db954);color:#000}
+h3{margin:18px 0 8px;font-size:14px;opacity:.7;font-weight:600}
+.zeile{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.raum .zeile{flex-wrap:nowrap;min-width:0}
+.raum{display:grid;grid-template-columns:minmax(0,170px) 1fr 42px;gap:10px;align-items:center;margin:6px 0}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.kacheln button{min-height:64px;text-align:left}
+.kacheln img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px}
+.jetzt{display:flex;gap:12px;align-items:center}
+.jetzt img{width:64px;height:64px;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;text-align:left}
+input[type=number]{width:70px;background:transparent;color:inherit;border:1px solid #666;border-radius:6px;padding:4px}
+input[type=range]{width:100%}
+.hinweis{font-size:12px;opacity:.65;margin:8px 0}.fehler{color:#ff6b6b;font-size:13px}
+`;
+
+class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
+  setConfig(config) {
+    if (!config.raeume?.length) throw new Error('Bitte mindestens einen Raum unter "raeume" angeben.');
+    this._config = config;
+    this._tab = 'start';
+    this._daten = { zuletzt: [], playlists: [] };
+    this._fehler = '';
+    this._werte = this._ladeWerte();
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: 'open' });
+      this.shadowRoot.addEventListener('click', (e) => this._klick(e));
+      this.shadowRoot.addEventListener('change', (e) => this._aenderung(e));
+      this.shadowRoot.addEventListener('pointerdown', (e) => { this._zieht = e.target.type === 'range'; });
+      for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { this._zieht = false; });
+    }
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._geladen) { this._geladen = true; this._ladeBibliothek(); }
+    const stand = JSON.stringify(this._config.raeume.map((r) => hass.states[r.entity]));
+    const fokus = this.shadowRoot.activeElement?.type === 'number';
+    if (stand !== this._stand && !this._zieht && !fokus) { this._stand = stand; this._zeichne(); }
+  }
+
+  getCardSize() { return 10; }
+
+  _ladeWerte() {
+    let gespeichert = {};
+    try { gespeichert = JSON.parse(localStorage.getItem('multiroom-delay')) || {}; } catch { /* leer */ }
+    return Object.fromEntries(this._config.raeume.map((r) => [r.entity,
+      { abstand: r.abstand ?? 2, versatz: r.versatz ?? 0, ...gespeichert[r.entity] }]));
+  }
+
+  async _ladeBibliothek() {
+    try {
+      let id = this._config.config_entry_id;
+      if (!id) {
+        const eintraege = await this._hass.callWS({ type: 'config_entries/get', domain: 'music_assistant' });
+        id = eintraege[0]?.entry_id;
+      }
+      if (!id) throw new Error('Keine Music-Assistant-Instanz gefunden.');
+      const hole = async (extra) => (await this._hass.callWS({
+        type: 'call_service', domain: 'music_assistant', service: 'get_library', return_response: true,
+        service_data: { config_entry_id: id, media_type: 'playlist', limit: 24, ...extra },
+      })).response.items;
+      this._daten.playlists = await hole({ order_by: 'name' });
+      // order_by für "zuletzt gespielt" steht nicht in der HA-Doku -> Fehler tolerieren
+      this._daten.zuletzt = await hole({ order_by: 'last_played_desc', limit: 8 }).catch(() => []);
+    } catch (e) {
+      this._fehler = `Bibliothek nicht geladen: ${e.message || e}`;
+    }
+    this._zeichne();
+  }
+
+  get _aktiv() {
+    const s = this._hass.states;
+    const vorhanden = this._config.raeume.filter((r) => s[r.entity]);
+    return vorhanden.find((r) => r.entity === this._leiter) ||
+      vorhanden.find((r) => s[r.entity].state === 'playing') || vorhanden[0];
+  }
+
+  _gruppe() {
+    const leiter = this._aktiv?.entity;
+    const mitglieder = this._hass.states[leiter]?.attributes.group_members;
+    return new Set(mitglieder?.length ? mitglieder : [leiter]);
+  }
+
+  async _dienst(domain, dienst, daten) {
+    try {
+      this._fehler = '';
+      await this._hass.callService(domain, dienst, daten);
+    } catch (e) {
+      this._fehler = `${domain}.${dienst}: ${e.message || e}`;
+      this._zeichne();
+    }
+  }
+
+  _spiele(uri, typ) {
+    return this._dienst('music_assistant', 'play_media', {
+      entity_id: this._aktiv.entity, media_id: uri, ...(typ && { media_type: typ }), enqueue: 'replace',
+    });
+  }
+
+  _klick(e) {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { aktion, wert, typ } = b.dataset;
+    const leiter = this._aktiv?.entity;
+    if (aktion === 'tab') { this._tab = wert; this._zeichne(); }
+    if (aktion === 'spiele') this._spiele(wert, typ);
+    if (aktion === 'player') this._dienst('media_player', wert, { entity_id: leiter });
+    if (aktion === 'leiter') { this._leiter = wert; this._zeichne(); }
+    if (aktion === 'gruppe') {
+      if (wert === leiter) return;
+      if (this._gruppe().has(wert)) this._dienst('media_player', 'unjoin', { entity_id: wert });
+      else this._dienst('media_player', 'join', { entity_id: leiter, group_members: [wert] });
+    }
+  }
+
+  _aenderung(e) {
+    const { entity, feld } = e.target.dataset;
+    if (!entity) return;
+    const zahl = Number(e.target.value);
+    if (feld === 'lautstaerke') {
+      this._dienst('media_player', 'volume_set', { entity_id: entity, volume_level: zahl / 100 });
+      return;
+    }
+    this._werte[entity][feld] = zahl;
+    try { localStorage.setItem('multiroom-delay', JSON.stringify(this._werte)); } catch { /* privat */ }
+    e.target.blur();
+    this._zeichne();
+  }
+
+  _kacheln(liste, typ) {
+    if (!liste?.length) return '<div class="hinweis">Noch nichts vorhanden.</div>';
+    return `<div class="kacheln">${liste.map((i) => `<button data-aktion="spiele" data-wert="${esc(i.uri || i.url)}" data-typ="${typ}">
+      ${i.image ? `<img src="${esc(i.image)}" alt="">` : ''}${esc(i.name)}</button>`).join('')}</div>`;
+  }
+
+  _inhalt() {
+    const c = this._config;
+    if (this._tab === 'start') {
+      return `<h3>Meine Mixe</h3>${this._kacheln(c.mixe, 'playlist')}
+        <h3>Zuletzt gehört</h3>${this._kacheln(this._daten.zuletzt, 'playlist')}
+        <h3>Playlists</h3>${this._kacheln(this._daten.playlists, 'playlist')}`;
+    }
+    if (this._tab === 'dab') return `<h3>DAB+ Sender</h3>${this._kacheln(c.dab, 'radio')}`;
+    const delays = berechneDelays(c.raeume.map((r) => ({ name: r.name, ...this._werte[r.entity] })));
+    return `<h3>Delay-Ausgleich für deinen Hörplatz</h3>
+      <table><tr><th>Raum</th><th>Abstand m</th><th>Versatz ms</th></tr>
+      ${c.raeume.map((r) => `<tr><td>${esc(r.name)}</td>${['abstand', 'versatz'].map((f) =>
+        `<td><input type="number" step="${f === 'abstand' ? 0.1 : 1}" data-entity="${esc(r.entity)}" data-feld="${f}" value="${this._werte[r.entity][f]}"></td>`).join('')}</tr>`).join('')}</table>
+      <h3>In Music Assistant eintragen</h3>
+      <table><tr><th>Raum</th><th>muss warten</th><th>AirPlay / Squeezelite</th><th>Sendspin</th></tr>
+      ${delays.map((d) => `<tr><td>${esc(d.name)}</td><td>${d.verzoegern} ms</td><td>${d.airplay} ms</td><td>${d.sendspin} ms</td></tr>`).join('')}</table>
+      <div class="hinweis">Die Karte rechnet nur, sie ändert nichts am Player. Sendspin-Richtung mit zwei Lautsprechern gegenhören.</div>`;
+  }
+
+  _zeichne() {
+    if (!this._hass) return;
+    const s = this._hass.states;
+    const aktiv = this._aktiv;
+    const st = s[aktiv?.entity];
+    const a = st?.attributes || {};
+    const gruppe = this._gruppe();
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card class="karte">
+      ${st ? `<div class="jetzt">${a.entity_picture ? `<img src="${esc(a.entity_picture)}" alt="">` : ''}
+        <div><b>${esc(a.media_title || 'Nichts läuft')}</b><div class="hinweis">${a.media_artist ? esc(a.media_artist) + ' · ' : ''}Steuerung: ${esc(aktiv.name)}</div></div></div>
+        <div class="zeile"><button data-aktion="player" data-wert="media_previous_track">⏮</button>
+        <button data-aktion="player" data-wert="media_play_pause">${st.state === 'playing' ? '⏸' : '▶'}</button>
+        <button data-aktion="player" data-wert="media_next_track">⏭</button></div>`
+        : '<div class="fehler">Keine der konfigurierten Entitäten gefunden.</div>'}
+      <h3>Räume (Name = Steuerung, ＋ = mitspielen)</h3>
+      ${this._config.raeume.map((r) => {
+        const z = s[r.entity];
+        if (!z) return `<div class="fehler">${esc(r.entity)} fehlt</div>`;
+        const vol = Math.round((z.attributes.volume_level || 0) * 100);
+        return `<div class="raum"><div class="zeile">
+          <button data-aktion="gruppe" data-wert="${esc(r.entity)}" class="${gruppe.has(r.entity) ? 'an' : ''}">${gruppe.has(r.entity) ? '✓' : '＋'}</button>
+          <button data-aktion="leiter" data-wert="${esc(r.entity)}">${esc(r.name)}</button></div>
+          <input type="range" min="0" max="100" value="${vol}" data-entity="${esc(r.entity)}" data-feld="lautstaerke"><span>${vol}%</span></div>`;
+      }).join('')}
+      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['dab', 'DAB+'], ['delay', 'Delay']].map(([k, t]) =>
+        `<button data-aktion="tab" data-wert="${k}" class="${this._tab === k ? 'an' : ''}">${t}</button>`).join('')}</div>
+      ${this._inhalt()}
+      ${this._fehler ? `<div class="fehler">${esc(this._fehler)}</div>` : ''}
+    </ha-card>`;
+  }
+}
+
+if (globalThis.customElements && !customElements.get('multiroom-musik-card')) {
+  customElements.define('multiroom-musik-card', MultiroomMusikCard);
+}
+if (typeof module !== 'undefined') module.exports = { berechneDelays };

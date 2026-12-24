@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multiroom Demo</title>
+<style>body{background:#000;margin:0;padding:12px}#w{max-width:520px;margin:auto}p{color:#888;font:13px system-ui}</style>
+<div id="w"><p>Demo mit erfundenen Daten – es wird nichts abgespielt.</p></div>
+<script src="multiroom-musik-card.js"></script>
+<script>
+const raeume = [
+  { name: 'Wohnzimmer', entity: 'media_player.wohnzimmer', abstand: 2.0 },
+  { name: 'Küche', entity: 'media_player.kueche', abstand: 5.5 },
+  { name: 'Büro', entity: 'media_player.buero', abstand: 9.0 },
+];
+const liste = (...n) => n.map((name) => ({ name, uri: 'demo://' + name }));
+const states = Object.fromEntries(raeume.map((r) => [r.entity,
+  { state: 'idle', attributes: { volume_level: 0.3, group_members: [] } }]));
+const card = document.createElement('multiroom-musik-card');
+const hass = {
+  states,
+  async callWS(m) { return { response: { items: m.service_data.order_by === 'name'
+    ? liste('Roadtrip', 'Fokus', 'Party') : liste('Fokus', 'Party') } }; },
+  async callService(domain, dienst, d) {
+    const z = states[d.entity_id], a = z.attributes;
+    if (dienst === 'play_media') { z.state = 'playing'; a.media_title = d.media_id.replace(/^\w+:\/\//, ''); }
+    if (dienst === 'media_play_pause') z.state = z.state === 'playing' ? 'paused' : 'playing';
+    if (dienst === 'volume_set') a.volume_level = d.volume_level;
+    if (dienst === 'join') a.group_members = [...new Set([d.entity_id, ...a.group_members, ...d.group_members])];
+    if (dienst === 'unjoin') for (const s of Object.values(states))
+      s.attributes.group_members = s.attributes.group_members.filter((x) => x !== d.entity_id);
+    card.hass = hass;
+  },
+};
+card.setConfig({ config_entry_id: 'demo', raeume,
+  mixe: liste('Daily Mix 1', 'Daily Mix 2', 'Mix der Woche', 'Release Radar'),
+  dab: liste('Deutschlandfunk', 'Sender 2', 'Sender 3') });
+document.getElementById('w').appendChild(card);
+card.hass = hass;
+</script></html>

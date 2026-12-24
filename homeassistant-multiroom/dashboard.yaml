@@ -1,0 +1,13 @@
+# Karte im Dashboard: "Manuell" hinzufügen und diesen Block einfügen.
+# Alle entity_id, URLs und Abstände sind Platzhalter.
+type: custom:multiroom-musik-card
+# config_entry_id: ""        # nur nötig, wenn die Automatik fehlschlägt (Nicht-Admin)
+raeume:
+  - { name: Wohnzimmer, entity: media_player.wohnzimmer, abstand: 2.0 }
+  - { name: Küche,      entity: media_player.kueche,     abstand: 5.5 }
+  - { name: Büro,       entity: media_player.buero,      abstand: 9.0 }
+mixe:   # In Spotify: Mix öffnen -> Teilen -> Link kopieren
+  - { name: Daily Mix 1,   url: "https://open.spotify.com/playlist/HIER_ID" }
+  - { name: Mix der Woche, url: "https://open.spotify.com/playlist/HIER_ID" }
+dab:    # welle-cli, siehe README
+  - { name: Sender 1, url: "http://192.168.1.10:7979/mp3/0xSID" }

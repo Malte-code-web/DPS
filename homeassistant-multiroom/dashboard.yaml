@@ -4,9 +4,12 @@ type: custom:multiroom-musik-card
 # config_entry_id: ""        # nur nötig, wenn die Automatik fehlschlägt (Nicht-Admin)
 spotify_entity: media_player.spotify_DEIN_NAME   # offizielle Spotify-Integration
 raeume:
-  - { name: Wohnzimmer, entity: media_player.wohnzimmer, abstand: 2.0 }
-  - { name: Küche,      entity: media_player.kueche,     abstand: 5.5 }
-  - { name: Büro,       entity: media_player.buero,      abstand: 9.0 }
+  - { name: Wohnzimmer, entity: media_player.wohnzimmer, abstand: 2.0,
+      bevorzugt: input_boolean.multiroom_bevorzugt_wohnzimmer, start: input_number.multiroom_start_wohnzimmer }
+  - { name: Küche,      entity: media_player.kueche,     abstand: 5.5,
+      bevorzugt: input_boolean.multiroom_bevorzugt_kueche, start: input_number.multiroom_start_kueche }
+  - { name: Büro,       entity: media_player.buero,      abstand: 9.0,
+      bevorzugt: input_boolean.multiroom_bevorzugt_buero, start: input_number.multiroom_start_buero }
 mixe:   # In Spotify: Mix öffnen -> Teilen -> Link kopieren
   - { name: Daily Mix 1,   url: "https://open.spotify.com/playlist/HIER_ID" }
   - { name: Mix der Woche, url: "https://open.spotify.com/playlist/HIER_ID" }

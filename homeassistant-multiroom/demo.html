@@ -13,6 +13,12 @@ const raeume = [
 const liste = (...n) => n.map((name) => ({ name, uri: 'demo://' + name }));
 const states = Object.fromEntries(raeume.map((r) => [r.entity,
   { state: 'idle', attributes: { volume_level: 0.3, group_members: [] } }]));
+for (const [i, r] of raeume.entries()) {
+  const k = r.entity.split('.')[1];
+  r.bevorzugt = 'input_boolean.' + k; r.start = 'input_number.' + k;
+  states[r.bevorzugt] = { state: i < 2 ? 'on' : 'off', attributes: {} };
+  states[r.start] = { state: '25', attributes: {} };
+}
 const card = document.createElement('multiroom-musik-card');
 const hass = {
   states,
@@ -30,6 +36,9 @@ const hass = {
     ? liste('Roadtrip', 'Fokus', 'Party') : liste('Fokus', 'Party') } }; },
   async callService(domain, dienst, d) {
     const z = states[d.entity_id], a = z.attributes;
+    // Kopie je Änderung, wie es Home Assistant auch tut
+    if (domain === 'input_boolean') states[d.entity_id] = { attributes: {}, state: dienst === 'turn_on' || (dienst === 'toggle' && z.state === 'off') ? 'on' : 'off' };
+    if (domain === 'input_number') states[d.entity_id] = { attributes: {}, state: String(d.value) };
     if (dienst === 'play_media') { z.state = 'playing'; a.media_title = d.media_id.replace(/^\w+:\/\//, ''); }
     if (dienst === 'media_play_pause') z.state = z.state === 'playing' ? 'paused' : 'playing';
     if (dienst === 'volume_set') a.volume_level = d.volume_level;

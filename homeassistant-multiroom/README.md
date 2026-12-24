@@ -25,13 +25,19 @@ Client Secret nur in HA eingeben, nie in die Karten-Konfiguration.
 Der Master regelt alle Räume mit ✓: der lauteste bekommt den Master-Wert, die übrigen bleiben im Verhältnis.
 "Alle Räume" gruppiert alles (klappt nur, wenn die Geräte zusammen gruppiert werden können), "Stumm" schaltet die Gruppe stumm.
 
-## Setup: Grundeinstellungen und Paare
-- Räume und Lautstärken wie gewünscht einstellen, im Reiter "Setup" benennen und speichern.
-- "▶" übernimmt Ausgabe, Hauptraum und Einzellautstärken. "★ Standard" + "automatisch beim Musikstart" wendet es an,
-  wenn gerade nichts läuft und du aus der Karte Musik startest (nicht bei Start per Spotify-App oder Sprache).
-- Paare werden in der Karte zusammen zugeschaltet und bekommen beim Einzelregler dieselbe Lautstärke.
-  Es ist keine Stereo-Kopplung.
-- Gespeichert wird in Home Assistant pro Benutzer. Delay-Werte gehören nicht zum Profil.
+## Startwerte und Paare
+1. In `configuration.yaml`: `homeassistant:` → `packages: !include_dir_named packages`
+2. `multiroom_start.yaml` nach `/config/packages/` kopieren, Entitäten anpassen, HA neu starten.
+3. Im Reiter "Setup" Startlautstärken einstellen und die bevorzugten Lautsprecher mit ★ markieren.
+
+Verhalten:
+- Start nach Stopp/Aus auf einem ★-Lautsprecher: alle ★ werden gruppiert und auf ihre Startwerte gesetzt, andere Mitglieder gelöst.
+- Start auf einem anderen Lautsprecher: nur dessen Startwert wird gesetzt.
+- Pause → Weiter, Titelwechsel oder Start während woanders Musik läuft: keine Änderung.
+- Wirkt unabhängig davon, ob du per Karte, Spotify-App oder Sprache startest. Am Anfang kann kurz die alte Lautstärke zu hören sein.
+- Ob ein Stopp am Gerät als "idle"/"off" (nicht "paused") ankommt, hängt vom Gerät ab: unter Entwicklerwerkzeuge → Zustände prüfen.
+
+Paare werden in der Karte zusammen zugeschaltet und bekommen beim Einzelregler dieselbe Lautstärke. Es ist keine Stereo-Kopplung.
 
 ## Denon und Bose
 - **Denon (HEOS):** MA hat einen HEOS-Player; HEOS-Geräte untereinander laufen synchron. Eine Delay-Einstellung nennt die Doku dort nicht.

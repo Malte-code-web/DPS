@@ -1,0 +1,79 @@
+# Home-Assistant-Paket: Startwerte für die Lautsprecher.
+# Ablage: /config/packages/multiroom_start.yaml  (packages muss in configuration.yaml aktiviert sein)
+# Entitäten anpassen: oben die Helfer, unten die Liste "raeume" UND die Auslöser.
+input_boolean:
+  multiroom_bevorzugt_wohnzimmer: { name: "Bevorzugt Wohnzimmer" }
+  multiroom_bevorzugt_kueche:     { name: "Bevorzugt Küche" }
+  multiroom_bevorzugt_buero:      { name: "Bevorzugt Büro" }
+
+# Kein "initial": sonst wäre dein Wert nach jedem Neustart weg.
+# Darum stehen neue Regler zuerst auf 0 -> vor dem Einschalten der Bevorzugten einstellen.
+input_number:
+  multiroom_start_wohnzimmer: { name: "Start Wohnzimmer", min: 0, max: 100, step: 1, unit_of_measurement: "%" }
+  multiroom_start_kueche:     { name: "Start Küche",      min: 0, max: 100, step: 1, unit_of_measurement: "%" }
+  multiroom_start_buero:      { name: "Start Büro",       min: 0, max: 100, step: 1, unit_of_measurement: "%" }
+
+automation multiroom:
+  - id: multiroom_startwerte
+    alias: "Multiroom: Startwerte nach Stopp anwenden"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id:
+          - media_player.wohnzimmer
+          - media_player.kueche
+          - media_player.buero
+        from: ["idle", "off"]   # Pause -> Weiter löst bewusst nicht aus
+        to: "playing"
+    variables:
+      raeume:
+        - { player: media_player.wohnzimmer, wahl: input_boolean.multiroom_bevorzugt_wohnzimmer, start: input_number.multiroom_start_wohnzimmer }
+        - { player: media_player.kueche,     wahl: input_boolean.multiroom_bevorzugt_kueche,     start: input_number.multiroom_start_kueche }
+        - { player: media_player.buero,      wahl: input_boolean.multiroom_bevorzugt_buero,      start: input_number.multiroom_start_buero }
+    conditions:
+      # Kurze Lücken zwischen zwei Titeln zählen nicht als Stopp
+      - condition: template
+        value_template: "{{ (now() - trigger.from_state.last_changed).total_seconds() > 5 }}"
+      # Läuft schon woanders Musik, wird nichts verstellt
+      - condition: template
+        value_template: >
+          {% set gruppe = [trigger.entity_id] + (state_attr(trigger.entity_id, 'group_members') or []) %}
+          {{ raeume | map(attribute='player') | reject('in', gruppe) | select('is_state', 'playing') | list | count == 0 }}
+    actions:
+      - variables:
+          bevorzugt: >
+            {% set ns = namespace(liste=[]) %}
+            {% for r in raeume if is_state(r.wahl, 'on') and states(r.player) not in ['unavailable', 'unknown'] %}
+              {% set ns.liste = ns.liste + [r.player] %}
+            {% endfor %}
+            {{ ns.liste }}
+      # Gruppe nur umbauen, wenn auf einem bevorzugten Lautsprecher gestartet wurde
+      - if: "{{ trigger.entity_id in bevorzugt }}"
+        then:
+          - repeat:
+              for_each: >
+                {{ (state_attr(trigger.entity_id, 'group_members') or []) | reject('in', bevorzugt) | list }}
+              sequence:
+                - action: media_player.unjoin
+                  target: { entity_id: "{{ repeat.item }}" }
+                  continue_on_error: true
+          - repeat:
+              for_each: >
+                {{ bevorzugt | reject('eq', trigger.entity_id)
+                   | reject('in', state_attr(trigger.entity_id, 'group_members') or []) | list }}
+              sequence:
+                - action: media_player.join
+                  target: { entity_id: "{{ trigger.entity_id }}" }
+                  data: { group_members: ["{{ repeat.item }}"] }
+                  continue_on_error: true   # z. B. Gerät lässt sich nicht gruppieren
+      - repeat:
+          for_each: >
+            {% set ziele = bevorzugt if trigger.entity_id in bevorzugt else [trigger.entity_id] %}
+            {{ raeume | selectattr('player', 'in', ziele) | list }}
+          sequence:
+            - action: media_player.volume_set
+              target: { entity_id: "{{ repeat.item.player }}" }
+              data: { volume_level: "{{ states(repeat.item.start) | float / 100 }}" }
+              continue_on_error: true
+      - delay: 5   # Nachzügler der Gruppe lösen nicht erneut aus

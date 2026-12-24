@@ -44,6 +44,14 @@ Reiter "Feedback": Text eingeben, das vorausgefüllte GitHub-Issue bestätigen (
 Änderungen kommen nicht von selbst ins Home Assistant: danach die neue `multiroom-musik-card.js` kopieren
 und in den Dashboard-Ressourcen z. B. `?v=2` anhängen, damit der Browser sie neu lädt.
 
+## Automatisch von GitHub laden
+1. `multiroom_update.yaml` nach `/config/packages/`, `multiroom-loader.js` nach `/config/www/` kopieren.
+2. Dashboard-Ressourcen: den Eintrag der Karte durch `/local/multiroom-loader.js` (JavaScript-Modul) ersetzen.
+3. HA neu starten. Sofort aktualisieren: Aktion `shell_command.multiroom_karte_holen` ausführen, dann die Seite neu laden.
+
+Aktualisiert wird nur die Karte. Änderungen an der Start-Automation werden von Hand übernommen.
+Bei privatem Repo funktioniert dieser Download ohne Token nicht.
+
 ## Denon und Bose
 - **Denon (HEOS):** MA hat einen HEOS-Player; HEOS-Geräte untereinander laufen synchron. Eine Delay-Einstellung nennt die Doku dort nicht.
 - **Bose SoundTouch:** MA hat einen eigenen Player (Stand Doku: Alpha), Gruppen über SoundTouch-Zonen. Neuere Bose-Geräte erscheinen ggf. über AirPlay oder Cast.

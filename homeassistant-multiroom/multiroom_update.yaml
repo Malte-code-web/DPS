@@ -1,0 +1,21 @@
+# Home-Assistant-Paket: holt die Karte von GitHub. Ablage: /config/packages/multiroom_update.yaml
+# Achtung: Was auf diesem Branch landet, läuft danach ungeprüft in deinem Dashboard.
+# Die Start-Automation (multiroom_start.yaml) wird bewusst NICHT überschrieben.
+shell_command:
+  multiroom_karte_holen: >-
+    mkdir -p /config/www &&
+    curl -fsSL --max-time 30 -o /config/www/multiroom-musik-card.js.neu
+    https://raw.githubusercontent.com/Malte-code-web/DPS/claude/bold-tesla-ng5fo7/homeassistant-multiroom/multiroom-musik-card.js &&
+    grep -q "customElements.define" /config/www/multiroom-musik-card.js.neu &&
+    mv /config/www/multiroom-musik-card.js.neu /config/www/multiroom-musik-card.js
+
+automation multiroom_update:
+  - id: multiroom_karte_update
+    alias: "Multiroom: Karte von GitHub holen"
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time
+        at: "04:17:00"
+    actions:
+      - action: shell_command.multiroom_karte_holen

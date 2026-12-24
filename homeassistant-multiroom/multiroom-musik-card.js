@@ -20,6 +20,14 @@ function berechneDelays(raeume) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/* Aus einer ID der Spotify-Integration einen Link machen, den Music Assistant abspielen soll. */
+function spotifyLink(id) {
+  let text = String(id ?? '');
+  try { text = decodeURIComponent(text); } catch { /* unverändert lassen */ }
+  const t = text.match(/spotify:(?:user:[^:]+:)?(playlist|album|artist|track|show|episode):([A-Za-z0-9]+)/);
+  return t ? `https://open.spotify.com/${t[1]}/${t[2]}` : null;
+}
+
 const CSS = `
 ha-card,.karte{display:block;padding:16px;background:var(--ha-card-background,#1c1c1e);
  color:var(--primary-text-color,#eee);border-radius:14px;font-family:system-ui,sans-serif}
@@ -48,6 +56,8 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     this._tab = 'start';
     this._daten = { zuletzt: [], playlists: [] };
     this._fehler = '';
+    this._pfad = [];
+    this._eintraege = null;
     this._werte = this._ladeWerte();
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' });
@@ -96,6 +106,36 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     this._zeichne();
   }
 
+  async _stoebere() {
+    const ziel = this._pfad.at(-1);
+    const anfrage = (this._anfrage = (this._anfrage || 0) + 1);
+    this._eintraege = null;
+    this._fehler = '';
+    this._zeichne();
+    let eintraege = [];
+    try {
+      eintraege = (await this._hass.callWS({
+        type: 'media_player/browse_media', entity_id: this._config.spotify_entity,
+        ...(ziel && { media_content_id: ziel.id, media_content_type: ziel.type }),
+      })).children || [];
+    } catch (e) {
+      this._fehler = `Spotify nicht lesbar: ${e.message || e}`;
+    }
+    if (anfrage !== this._anfrage) return; // veraltete Antwort
+    this._eintraege = eintraege;
+    this._zeichne();
+  }
+
+  _spotify() {
+    if (!this._config.spotify_entity) return '<div class="hinweis">In der Kartenkonfiguration "spotify_entity" eintragen.</div>';
+    const zurueck = this._pfad.length
+      ? `<div class="zeile"><button data-aktion="zurueck">← Zurück</button><b>${esc(this._pfad.at(-1).titel)}</b></div>` : '';
+    if (!this._eintraege) return `<h3>Mein Spotify</h3>${zurueck}<div class="hinweis">Lädt …</div>`;
+    return `<h3>Mein Spotify</h3>${zurueck}<div class="kacheln">${this._eintraege.map((k, i) =>
+      `<button data-aktion="eintrag" data-wert="${i}">${k.thumbnail ? `<img src="${esc(k.thumbnail)}" alt="">` : ''}${esc(k.title)}
+       ${k.can_play && spotifyLink(k.media_content_id) ? ' ▶' : ' ›'}</button>`).join('')}</div>`;
+  }
+
   get _aktiv() {
     const s = this._hass.states;
     const vorhanden = this._config.raeume.filter((r) => s[r.entity]);
@@ -130,7 +170,20 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     if (!b) return;
     const { aktion, wert, typ } = b.dataset;
     const leiter = this._aktiv?.entity;
-    if (aktion === 'tab') { this._tab = wert; this._zeichne(); }
+    if (aktion === 'tab') {
+      this._tab = wert;
+      if (wert === 'ich' && this._config.spotify_entity) { this._pfad = []; this._stoebere(); } else this._zeichne();
+    }
+    if (aktion === 'zurueck') { this._pfad.pop(); this._stoebere(); }
+    if (aktion === 'eintrag') {
+      const k = this._eintraege[Number(wert)];
+      const link = k.can_play && spotifyLink(k.media_content_id);
+      if (link) this._spiele(link);
+      else if (k.can_expand) {
+        this._pfad.push({ id: k.media_content_id, type: k.media_content_type, titel: k.title });
+        this._stoebere();
+      }
+    }
     if (aktion === 'spiele') this._spiele(wert, typ);
     if (aktion === 'player') this._dienst('media_player', wert, { entity_id: leiter });
     if (aktion === 'leiter') { this._leiter = wert; this._zeichne(); }
@@ -168,6 +221,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
         <h3>Zuletzt gehört</h3>${this._kacheln(this._daten.zuletzt, 'playlist')}
         <h3>Playlists</h3>${this._kacheln(this._daten.playlists, 'playlist')}`;
     }
+    if (this._tab === 'ich') return this._spotify();
     if (this._tab === 'dab') return `<h3>DAB+ Sender</h3>${this._kacheln(c.dab, 'radio')}`;
     const delays = berechneDelays(c.raeume.map((r) => ({ name: r.name, ...this._werte[r.entity] })));
     return `<h3>Delay-Ausgleich für deinen Hörplatz</h3>
@@ -204,7 +258,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
           <button data-aktion="leiter" data-wert="${esc(r.entity)}">${esc(r.name)}</button></div>
           <input type="range" min="0" max="100" value="${vol}" data-entity="${esc(r.entity)}" data-feld="lautstaerke"><span>${vol}%</span></div>`;
       }).join('')}
-      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['dab', 'DAB+'], ['delay', 'Delay']].map(([k, t]) =>
+      <h3></h3><div class="zeile">${[['start', 'Spotify Start'], ['ich', 'Mein Spotify'], ['dab', 'DAB+'], ['delay', 'Delay']].map(([k, t]) =>
         `<button data-aktion="tab" data-wert="${k}" class="${this._tab === k ? 'an' : ''}">${t}</button>`).join('')}</div>
       ${this._inhalt()}
       ${this._fehler ? `<div class="fehler">${esc(this._fehler)}</div>` : ''}
@@ -215,4 +269,4 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 if (globalThis.customElements && !customElements.get('multiroom-musik-card')) {
   customElements.define('multiroom-musik-card', MultiroomMusikCard);
 }
-if (typeof module !== 'undefined') module.exports = { berechneDelays };
+if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink };

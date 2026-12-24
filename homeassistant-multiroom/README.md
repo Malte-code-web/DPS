@@ -12,6 +12,20 @@ Gehört nicht zur DPS-App; eigenständiger Ordner.
 4. Karte manuell hinzufügen, Inhalt aus `dashboard.yaml`, eigene Entitäten eintragen.
    Es müssen die von **Music Assistant** erzeugten `media_player`-Entitäten sein.
 
+## "Mein Spotify" (offizielle Integration)
+1. Im [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) "Create app" (braucht Premium).
+2. Redirect URI: `https://my.home-assistant.io/redirect/oauth`, API: "Web API".
+3. In HA: Einstellungen → Geräte & Dienste → Integration "Spotify", Client ID und Secret eintragen, mit deinem Konto anmelden.
+4. Die entstandene `media_player.spotify_…`-Entität als `spotify_entity` in die Karte eintragen.
+
+Der Reiter zeigt, was die Integration liefert (u. a. Playlists, Alben, zuletzt gespielt, Top-Titel). Daily Mix und "Made for you" sind nicht dabei.
+Client Secret nur in HA eingeben, nie in die Karten-Konfiguration.
+
+## Denon und Bose
+- **Denon (HEOS):** MA hat einen HEOS-Player; HEOS-Geräte untereinander laufen synchron. Eine Delay-Einstellung nennt die Doku dort nicht.
+- **Bose SoundTouch:** MA hat einen eigenen Player (Stand Doku: Alpha), Gruppen über SoundTouch-Zonen. Neuere Bose-Geräte erscheinen ggf. über AirPlay oder Cast.
+- **Denon zusammen mit Bose:** Über die herstellereigenen Gruppen nicht zu erwarten. Weg: beide in MA als **AirPlay**-Player nutzen (sofern das Modell AirPlay kann), dann gibt es auch die Delay-Korrektur.
+
 ## Spotify "Start" und Mixe
 Music Assistant liefert laut Doku **keine** personalisierten Mixe oder Empfehlungen von Spotify.
 "Spotify Start" ist deshalb nachgebaut: deine Mixe als feste Links, dazu zuletzt gespielte und eigene Playlists aus MA.

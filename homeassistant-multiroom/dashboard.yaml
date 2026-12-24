@@ -2,6 +2,7 @@
 # Alle entity_id, URLs und Abstände sind Platzhalter.
 type: custom:multiroom-musik-card
 # config_entry_id: ""        # nur nötig, wenn die Automatik fehlschlägt (Nicht-Admin)
+spotify_entity: media_player.spotify_DEIN_NAME   # offizielle Spotify-Integration
 raeume:
   - { name: Wohnzimmer, entity: media_player.wohnzimmer, abstand: 2.0 }
   - { name: Küche,      entity: media_player.kueche,     abstand: 5.5 }

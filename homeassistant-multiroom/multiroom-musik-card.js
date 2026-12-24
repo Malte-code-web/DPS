@@ -28,6 +28,15 @@ function spotifyLink(id) {
   return t ? `https://open.spotify.com/${t[1]}/${t[2]}` : null;
 }
 
+/* Master: lautester Raum bekommt "ziel", die anderen bleiben im Verhältnis dazu. */
+function masterLautstaerken(anteile, ziel) {
+  return Object.fromEntries(Object.entries(anteile).map(([e, a]) => [e, Math.round(ziel * a * 100) / 100]));
+}
+function anteileAus(lautstaerken) {
+  const max = Math.max(0, ...Object.values(lautstaerken));
+  return Object.fromEntries(Object.entries(lautstaerken).map(([e, v]) => [e, max ? v / max : 1]));
+}
+
 const CSS = `
 ha-card,.karte{display:block;padding:16px;background:var(--ha-card-background,#1c1c1e);
  color:var(--primary-text-color,#eee);border-radius:14px;font-family:system-ui,sans-serif}
@@ -159,6 +168,27 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     }
   }
 
+  /* Lautstärken der Räume, die gerade zusammen spielen (0..1). */
+  _gruppenLautstaerken() {
+    const gruppe = this._gruppe();
+    return Object.fromEntries(this._config.raeume
+      .filter((r) => gruppe.has(r.entity) && this._hass.states[r.entity])
+      .map((r) => [r.entity, this._hass.states[r.entity].attributes.volume_level || 0]));
+  }
+
+  async _master(ziel) {
+    const jetzt = this._gruppenLautstaerken();
+    const namen = Object.keys(jetzt).join();
+    // Verhältnis merken, damit es nach "Master auf 0" nicht verloren geht
+    if (Object.values(jetzt).some((v) => v > 0) || this._anteile?.namen !== namen) {
+      this._anteile = { namen, werte: anteileAus(jetzt) };
+    }
+    for (const [entity_id, volume_level] of Object.entries(masterLautstaerken(this._anteile.werte, ziel))) {
+      await this._dienst('media_player', 'volume_set', { entity_id, volume_level });
+      if (this._fehler) break;
+    }
+  }
+
   _spiele(uri, typ) {
     return this._dienst('music_assistant', 'play_media', {
       entity_id: this._aktiv.entity, media_id: uri, ...(typ && { media_type: typ }), enqueue: 'replace',
@@ -186,6 +216,16 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     }
     if (aktion === 'spiele') this._spiele(wert, typ);
     if (aktion === 'player') this._dienst('media_player', wert, { entity_id: leiter });
+    if (aktion === 'alle') {
+      const dazu = this._config.raeume.map((r) => r.entity)
+        .filter((id) => this._hass.states[id] && !this._gruppe().has(id));
+      if (dazu.length) this._dienst('media_player', 'join', { entity_id: leiter, group_members: dazu });
+    }
+    if (aktion === 'stumm') {
+      const ids = Object.keys(this._gruppenLautstaerken());
+      const stumm = ids.every((id) => this._hass.states[id].attributes.is_volume_muted);
+      for (const entity_id of ids) this._dienst('media_player', 'volume_mute', { entity_id, is_volume_muted: !stumm });
+    }
     if (aktion === 'leiter') { this._leiter = wert; this._zeichne(); }
     if (aktion === 'gruppe') {
       if (wert === leiter) return;
@@ -196,6 +236,7 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 
   _aenderung(e) {
     const { entity, feld } = e.target.dataset;
+    if (feld === 'master') { this._master(Number(e.target.value) / 100); return; }
     if (!entity) return;
     const zahl = Number(e.target.value);
     if (feld === 'lautstaerke') {
@@ -241,6 +282,9 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
     const st = s[aktiv?.entity];
     const a = st?.attributes || {};
     const gruppe = this._gruppe();
+    const laut = this._gruppenLautstaerken();
+    const master = Math.round(Math.max(0, ...Object.values(laut)) * 100);
+    const stumm = Object.keys(laut).length > 0 && Object.keys(laut).every((id) => s[id].attributes.is_volume_muted);
     this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card class="karte">
       ${st ? `<div class="jetzt">${a.entity_picture ? `<img src="${esc(a.entity_picture)}" alt="">` : ''}
         <div><b>${esc(a.media_title || 'Nichts läuft')}</b><div class="hinweis">${a.media_artist ? esc(a.media_artist) + ' · ' : ''}Steuerung: ${esc(aktiv.name)}</div></div></div>
@@ -248,6 +292,11 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
         <button data-aktion="player" data-wert="media_play_pause">${st.state === 'playing' ? '⏸' : '▶'}</button>
         <button data-aktion="player" data-wert="media_next_track">⏭</button></div>`
         : '<div class="fehler">Keine der konfigurierten Entitäten gefunden.</div>'}
+      <h3>Master (alle Räume mit ✓)</h3>
+      <div class="raum master"><div class="zeile">
+        <button data-aktion="stumm" class="${stumm ? 'an' : ''}">${stumm ? 'Stumm an' : 'Stumm'}</button>
+        <button data-aktion="alle">Alle Räume</button></div>
+        <input type="range" aria-label="Master" min="0" max="100" value="${master}" data-feld="master"><span>${master}%</span></div>
       <h3>Räume (Name = Steuerung, ＋ = mitspielen)</h3>
       ${this._config.raeume.map((r) => {
         const z = s[r.entity];
@@ -269,4 +318,4 @@ class MultiroomMusikCard extends (globalThis.HTMLElement || class {}) {
 if (globalThis.customElements && !customElements.get('multiroom-musik-card')) {
   customElements.define('multiroom-musik-card', MultiroomMusikCard);
 }
-if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink };
+if (typeof module !== 'undefined') module.exports = { berechneDelays, spotifyLink, masterLautstaerken, anteileAus };

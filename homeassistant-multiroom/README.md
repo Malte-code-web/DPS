@@ -21,6 +21,10 @@ Gehört nicht zur DPS-App; eigenständiger Ordner.
 Der Reiter zeigt, was die Integration liefert (u. a. Playlists, Alben, zuletzt gespielt, Top-Titel). Daily Mix und "Made for you" sind nicht dabei.
 Client Secret nur in HA eingeben, nie in die Karten-Konfiguration.
 
+## Master
+Der Master regelt alle Räume mit ✓: der lauteste bekommt den Master-Wert, die übrigen bleiben im Verhältnis.
+"Alle Räume" gruppiert alles (klappt nur, wenn die Geräte zusammen gruppiert werden können), "Stumm" schaltet die Gruppe stumm.
+
 ## Denon und Bose
 - **Denon (HEOS):** MA hat einen HEOS-Player; HEOS-Geräte untereinander laufen synchron. Eine Delay-Einstellung nennt die Doku dort nicht.
 - **Bose SoundTouch:** MA hat einen eigenen Player (Stand Doku: Alpha), Gruppen über SoundTouch-Zonen. Neuere Bose-Geräte erscheinen ggf. über AirPlay oder Cast.

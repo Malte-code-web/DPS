@@ -31,6 +31,7 @@ const hass = {
     if (dienst === 'play_media') { z.state = 'playing'; a.media_title = d.media_id.replace(/^\w+:\/\//, ''); }
     if (dienst === 'media_play_pause') z.state = z.state === 'playing' ? 'paused' : 'playing';
     if (dienst === 'volume_set') a.volume_level = d.volume_level;
+    if (dienst === 'volume_mute') a.is_volume_muted = d.is_volume_muted;
     if (dienst === 'join') a.group_members = [...new Set([d.entity_id, ...a.group_members, ...d.group_members])];
     if (dienst === 'unjoin') for (const s of Object.values(states))
       s.attributes.group_members = s.attributes.group_members.filter((x) => x !== d.entity_id);
